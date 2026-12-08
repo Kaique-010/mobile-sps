@@ -12,6 +12,9 @@ from core.middleware import get_licenca_slug
 from core.utils import get_licenca_db_config
 from .models import ListaCasamento, ItensListaCasamento
 from .serializers import ListaCasamentoSerializer, ItensListaCasamentoSerializer
+from Entidades.models import Entidades
+from Licencas.models import Empresas
+
 
 import logging
 logger = logging.getLogger(__name__)
