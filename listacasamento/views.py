@@ -14,6 +14,7 @@ from .models import ListaCasamento, ItensListaCasamento
 from .serializers import ListaCasamentoSerializer, ItensListaCasamentoSerializer
 from Entidades.models import Entidades
 from Licencas.models import Empresas
+from Produtos.models import Produtos, Tabelaprecos
 
 
 import logging
