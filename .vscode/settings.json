@@ -72,15 +72,6 @@
       "server": "base.rtalmeida.com.br",
       "port": 5432,
       "driver": "PostgreSQL",
-      "name": "operario",
-      "database": "savexml894",
-      "username": "savexml894"
-    },
-    {
-      "previewLimit": 50,
-      "server": "base.rtalmeida.com.br",
-      "port": 5432,
-      "driver": "PostgreSQL",
       "name": "web999",
       "database": "savexml2015",
       "username": "savexml2015"
@@ -386,6 +377,28 @@
       "database": "saveweb001",
       "username": "postgres",
       "password": "@spartacus201@"
+    },
+    {
+      "ssh": "Disabled",
+      "previewLimit": 50,
+      "server": "base.rtalmeida.com.br",
+      "port": 5432,
+      "askForPassword": true,
+      "driver": "PostgreSQL",
+      "name": "operario",
+      "database": "savexml894",
+      "username": "savexml894"
+    },
+    {
+      "ssh": "Disabled",
+      "previewLimit": 50,
+      "server": "base.rtalmeida.com.br",
+      "port": 5432,
+      "driver": "PostgreSQL",
+      "name": "megasilos",
+      "database": "savexml559",
+      "username": "savexml559",
+      "password": "xzzz22244444"
     }
   ],
   "liveServer.settings.port": 5501

@@ -281,36 +281,44 @@ class PedidoVendaSerializer(BancoContextMixin, serializers.ModelSerializer):
 
     def get_cliente_nome(self, obj):
         entidades_cache = self.context.get('entidades_cache')
-        if entidades_cache:
+        if entidades_cache is not None:
             cache_key = f"{obj.pedi_forn}_{obj.pedi_empr}"
             return entidades_cache.get(cache_key)
 
         banco = self.context.get('banco')
-        if not banco:
+        if not banco or obj.pedi_forn is None:
             return None
 
         try:
-            entidades = Entidades.objects.using(banco).filter(
-                enti_clie=obj.pedi_forn,
-                enti_empr=obj.pedi_empr,
-            ).first()
-            return entidades.enti_nome if entidades else None
+            return (
+                Entidades.objects.using(banco)
+                .filter(
+                    enti_clie=obj.pedi_forn,
+                    enti_empr=obj.pedi_empr,
+                )
+                .values_list('enti_nome', flat=True)
+                .first()
+            )
         except Exception as e:
             logger.warning(f"Erro ao buscar cliente: {e}")
             return None
 
     def get_empresa_nome(self, obj):
         empresas_cache = self.context.get('empresas_cache')
-        if empresas_cache:
+        if empresas_cache is not None:
             return empresas_cache.get(obj.pedi_empr)
 
         banco = self.context.get('banco')
-        if not banco:
+        if not banco or obj.pedi_empr is None:
             return None
 
         try:
-            empresa = Empresas.objects.using(banco).filter(empr_codi=obj.pedi_empr).first()
-            return empresa.empr_nome if empresa else None
+            return (
+                Empresas.objects.using(banco)
+                .filter(empr_codi=obj.pedi_empr)
+                .values_list('empr_nome', flat=True)
+                .first()
+            )
         except Exception as e:
             logger.warning(f"Erro ao buscar empresa: {e}")
             return None

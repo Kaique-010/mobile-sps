@@ -23,7 +23,7 @@ class ListaCasamentoViewSet(ModuloRequeridoMixin, ModelViewSet):
     serializer_class = ListaCasamentoSerializer
     filter_backends = [DjangoFilterBackend, SearchFilter]
     filterset_fields = ['list_empr', 'list_fili']
-    search_fields = ['list_noiv__nome', 'list_codi']
+    search_fields = ['list_noiv__enti_nome', 'list_codi']
 
     def get_queryset(self):
         banco = get_licenca_db_config(self.request)
@@ -32,6 +32,81 @@ class ListaCasamentoViewSet(ModuloRequeridoMixin, ModelViewSet):
         logger.error("Banco de dados não encontrado.")
         raise NotFound("Banco de dados não encontrado.")
 
+    def list(self, request, *args, **kwargs):
+        banco = get_licenca_db_config(request)
+        if not banco:
+            logger.error("Banco de dados não encontrado.")
+            raise NotFound("Banco de dados não encontrado.")
+
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        items = page if page is not None else list(queryset)
+
+        empresas_ids = list({obj.list_empr for obj in items if obj.list_empr is not None})
+        noivas_ids = list({obj.list_noiv_id for obj in items if obj.list_noiv_id is not None})
+        listas_ids = [obj.list_codi for obj in items]
+
+        empresas_cache = {}
+        if empresas_ids:
+            empresas_cache = dict(
+                Empresas.objects.using(banco)
+                .filter(empr_codi__in=empresas_ids)
+                .values_list('empr_codi', 'empr_nome')
+            )
+
+        entidades_cache = {}
+        if noivas_ids:
+            entidades_cache = dict(
+                Entidades.objects.using(banco)
+                .filter(enti_clie__in=noivas_ids)
+                .values_list('enti_clie', 'enti_nome')
+            )
+
+        itens_cache = {}
+        produtos_cache = {}
+        precos_cache = {}
+        if listas_ids:
+            itens_qs = list(
+                ItensListaCasamento.objects.using(banco)
+                .filter(
+                    item_list__in=listas_ids,
+                    **({'item_empr__in': empresas_ids} if empresas_ids else {}),
+                )
+            )
+            for item in itens_qs:
+                key = f"{item.item_empr}_{item.item_fili}_{item.item_list}"
+                itens_cache.setdefault(key, []).append(item)
+
+            prods_codis = list({i.item_prod for i in itens_qs if i.item_prod})
+            if prods_codis and empresas_ids:
+                for p in (
+                    Produtos.objects.using(banco)
+                    .filter(prod_codi__in=prods_codis, prod_empr__in=empresas_ids)
+                    .values('prod_empr', 'prod_codi', 'prod_nome')
+                ):
+                    produtos_cache[f"{p['prod_empr']}_{p['prod_codi']}"] = p['prod_nome']
+
+                for pr in (
+                    Tabelaprecos.objects.using(banco)
+                    .filter(tabe_prod__in=prods_codis, tabe_empr__in=empresas_ids)
+                    .values('tabe_empr', 'tabe_prod', 'tabe_avis', 'tabe_prco')
+                ):
+                    precos_cache[f"{pr['tabe_empr']}_{pr['tabe_prod']}"] = float(
+                        pr['tabe_avis'] or pr['tabe_prco'] or 0.00
+                    )
+
+        context = self.get_serializer_context()
+        context['empresas_cache'] = empresas_cache
+        context['entidades_cache'] = entidades_cache
+        context['itens_cache'] = itens_cache
+        context['produtos_cache'] = produtos_cache
+        context['precos_cache'] = precos_cache
+
+        serializer = self.get_serializer(items, many=True, context=context)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+    
     def destroy(self, request, *args, **kwargs):
         lista = self.get_object()
         banco = get_licenca_db_config(self.request)

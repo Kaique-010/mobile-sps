@@ -151,23 +151,30 @@ class PedidoVendaViewSet(viewsets.ModelViewSet, VendedorEntidadeMixin):
 
             page = self.paginate_queryset(queryset)
             if page is not None:
-                empresas_ids = list(set([p.pedi_empr for p in page]))
-                fornecedores_ids = list(set([p.pedi_forn for p in page]))
+                empresas_ids = list({p.pedi_empr for p in page if p.pedi_empr is not None})
+                fornecedores_ids = list({p.pedi_forn for p in page if p.pedi_forn is not None})
 
                 empresas_cache = {}
                 if empresas_ids:
-                    empresas = Empresas.objects.using(banco).filter(empr_codi__in=empresas_ids)
-                    empresas_cache = {emp.empr_codi: emp.empr_nome for emp in empresas}
+                    empresas_cache = dict(
+                        Empresas.objects.using(banco)
+                        .filter(empr_codi__in=empresas_ids)
+                        .values_list('empr_codi', 'empr_nome')
+                    )
 
                 entidades_cache = {}
                 if fornecedores_ids and empresas_ids:
-                    entidades = Entidades.objects.using(banco).filter(
-                        enti_clie__in=fornecedores_ids,
-                        enti_empr__in=empresas_ids
+                    entidades = (
+                        Entidades.objects.using(banco)
+                        .filter(
+                            enti_clie__in=fornecedores_ids,
+                            enti_empr__in=empresas_ids,
+                        )
+                        .values('enti_clie', 'enti_empr', 'enti_nome')
                     )
                     for entidade in entidades:
-                        cache_key = f"{entidade.enti_clie}_{entidade.enti_empr}"
-                        entidades_cache[cache_key] = entidade.enti_nome
+                        cache_key = f"{entidade['enti_clie']}_{entidade['enti_empr']}"
+                        entidades_cache[cache_key] = entidade['enti_nome']
 
                 context = self.get_serializer_context()
                 context['empresas_cache'] = empresas_cache
